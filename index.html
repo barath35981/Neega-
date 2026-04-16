@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Space Shooter Pro 🚀</title>
+<style>
+body { margin:0; background:black; overflow:hidden; }
+canvas { display:block; margin:auto; background:#000; }
+#restartBtn {
+  position:absolute;
+  top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  padding:10px 20px;
+  font-size:20px;
+  display:none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<button id="restartBtn">Restart 🔁</button>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 400;
+canvas.height = 600;
+
+let player, bullets, enemies, powerups, score, level, gameOver;
+
+function init(){
+  player = { x:180, y:520, w:40, h:40, speed:6 };
+  bullets = [];
+  enemies = [];
+  powerups = [];
+  score = 0;
+  level = 1;
+  gameOver = false;
+  document.getElementById("restartBtn").style.display = "none";
+}
+init();
+
+// 🔊 Sound
+const shootSound = new Audio("https://actions.google.com/sounds/v1/laser/laser_01.mp3");
+const hitSound = new Audio("https://actions.google.com/sounds/v1/explosions/explosion.ogg");
+const powerSound = new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+
+// Controls
+let left=false, right=false;
+
+document.addEventListener("keydown", e=>{
+  if(e.key==="ArrowLeft") left=true;
+  if(e.key==="ArrowRight") right=true;
+  if(e.key===" ") shoot();
+});
+document.addEventListener("keyup", e=>{
+  if(e.key==="ArrowLeft") left=false;
+  if(e.key==="ArrowRight") right=false;
+});
+
+// 📱 Touch controls
+canvas.addEventListener("touchstart", e=>{
+  let x = e.touches[0].clientX;
+  if(x < window.innerWidth/2) left=true;
+  else right=true;
+  shoot();
+});
+canvas.addEventListener("touchend", ()=>{
+  left=false; right=false;
+});
+
+function shoot(){
+  bullets.push({x:player.x+15, y:player.y});
+  shootSound.currentTime = 0;
+  shootSound.play();
+}
+
+function spawnEnemy(){
+  enemies.push({
+    x:Math.random()*360,
+    y:0,
+    speed:2 + level*0.5
+  });
+}
+
+function spawnPower(){
+  powerups.push({
+    x:Math.random()*360,
+    y:0,
+    type: Math.random()>0.5 ? "life":"score"
+  });
+}
+
+setInterval(()=>{
+  if(!gameOver) spawnEnemy();
+}, 1000);
+
+setInterval(()=>{
+  if(!gameOver && Math.random()<0.3) spawnPower();
+}, 3000);
+
+function update(){
+  ctx.clearRect(0,0,400,600);
+
+  if(gameOver){
+    ctx.fillStyle="white";
+    ctx.font="30px Arial";
+    ctx.fillText("GAME OVER",110,250);
+    ctx.fillText("Score: "+score,120,300);
+    document.getElementById("restartBtn").style.display = "block";
+    return;
+  }
+
+  // Player
+  if(left) player.x -= player.speed;
+  if(right) player.x += player.speed;
+
+  ctx.fillStyle="cyan";
+  ctx.fillRect(player.x,player.y,40,40);
+
+  // Bullets
+  bullets.forEach((b,i)=>{
+    b.y -= 6;
+    ctx.fillStyle="yellow";
+    ctx.fillRect(b.x,b.y,5,10);
+  });
+
+  // Enemies
+  enemies.forEach((e,ei)=>{
+    e.y += e.speed;
+    ctx.fillStyle="red";
+    ctx.fillRect(e.x,e.y,30,30);
+
+    // collision bullet
+    bullets.forEach((b,bi)=>{
+      if(b.x<e.x+30 && b.x+5>e.x && b.y<e.y+30 && b.y+10>e.y){
+        enemies.splice(ei,1);
+        bullets.splice(bi,1);
+        score += 10;
+        hitSound.currentTime=0;
+        hitSound.play();
+      }
+    });
+
+    // collision player
+    if(e.y > player.y && e.x < player.x+40 && e.x+30 > player.x){
+      gameOver = true;
+    }
+  });
+
+  // Power-ups ⚡
+  powerups.forEach((p,pi)=>{
+    p.y += 2;
+    ctx.fillStyle = p.type==="life" ? "green":"orange";
+    ctx.fillRect(p.x,p.y,20,20);
+
+    if(p.y > player.y && p.x < player.x+40 && p.x+20 > player.x){
+      powerups.splice(pi,1);
+      powerSound.play();
+      if(p.type==="score") score += 50;
+    }
+  });
+
+  // Level system 🔥
+  level = Math.floor(score/100)+1;
+
+  ctx.fillStyle="white";
+  ctx.fillText("Score: "+score,10,20);
+  ctx.fillText("Level: "+level,10,40);
+
+  requestAnimationFrame(update);
+}
+
+update();
+
+// Restart 🔁
+document.getElementById("restartBtn").onclick = ()=>{
+  init();
+  update();
+};
+</script>
+
+</body>
+</html>
